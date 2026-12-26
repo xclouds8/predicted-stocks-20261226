@@ -22,8 +22,11 @@ def run_once(seq):
     acct=call("/v1/account"); equity=float(acct.get("equity") or acct.get("cash") or 100000)
     pos={p["symbol"]:float(p["qty"]) for p in call("/v1/positions").get("positions",[])}
     for sym,frac in TARGETS.items():
-        px=price(sym); want=int(equity*frac/px); have=int(pos.get(sym,0)); delta=want-have
-        if abs(delta)<1: continue
+        px=price(sym)
+        if px<=0: continue
+        want=int(equity*frac/px); have=int(pos.get(sym,0)); delta=want-have
+        # Skip dust rebalances: churn adds variance without moving MPPM.
+        if abs(delta)<1 or abs(delta)*px<50: continue
         seq+=1
         call("/v1/orders",{"client_order_id":f"mf1.{COMMIT8}.{seq}","symbol":sym,
             "asset_class":"stock","side":"buy" if delta>0 else "sell","qty":str(abs(delta)),
